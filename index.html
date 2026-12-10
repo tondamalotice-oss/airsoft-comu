@@ -99,7 +99,52 @@ main{max-width:1180px;margin:auto;padding:42px 20px 70px}.hero{display:flex;just
 <div class="modal" id="confirmModal" style="z-index:40" onclick="if(event.target===this)closeConfirm()"><div class="modalcard" style="max-width:420px"><h2 id="cfText" style="margin:0 0 18px;font-size:18px"></h2><div class="row"><button class="danger" onclick="okConfirm()">Ano</button><button class="secondary" onclick="closeConfirm()">Zrušit</button></div></div></div>
 <div class="modal" id="reportModal" onclick="if(event.target===this)closeReport()"><div class="modalcard" style="max-width:480px"><div class="eyebrow">NAHLÁSIT OBSAH</div><h2 id="rpTitle" style="margin:4px 0 6px;font-size:19px"></h2><p class="sub" style="margin-bottom:4px">Nahlášení uvidí jen admin. Rozhodne, jestli obsah smaže, nebo ho nechá.</p><label class="label">Důvod</label><select id="rpReason"><option>Spam nebo reklama</option><option>Urážlivý nebo nenávistný obsah</option><option>Nevhodný obsah</option><option>Porušuje pravidla</option><option>Jiný důvod</option></select><label class="label">Popis (nepovinné)</label><textarea id="rpNote" rows="3" maxlength="500" placeholder="Co je podle tebe špatně?"></textarea><div class="row" style="margin-top:16px"><button onclick="submitReport()">Odeslat nahlášení</button><button class="secondary" onclick="closeReport()">Zrušit</button></div></div></div>
 <div class="modal" id="photoModal" onclick="closePhoto()"><div style="max-width:min(900px,100%);text-align:center"><img id="photoBig" alt="" style="max-width:100%;max-height:80vh;border-radius:10px;border:1px solid var(--line)"><p id="photoCap" class="sub" style="margin:10px 0 0"></p></div></div>
+<script src="https://jsdelivr.net"></script>
 <script>
+  const SUPABASE_URL = 'SEM_VLOZTE_PROJECT_URL';
+  const SUPABASE_KEY = 'SEM_VLOZTE_ANON_PUBLIC_KLIC';
+  const supa = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // Synchronizace dat mezi pamětí prohlížeče a online databází
+  async function syncFromCloud() {
+    const { data, error } = await supa.from('app_storage').select('key, value');
+    if (data && data.length) {
+      data.forEach(row => localStorage.setItem(row.key, JSON.stringify(row.value)));
+      // Obnoví proměnné v aplikaci po stažení čerstvých dat
+      db = JSON.parse(localStorage.getItem(KEY) || '{"teams":[]}');
+      accounts = JSON.parse(localStorage.getItem(AUTHKEY) || '[]');
+      reviews = JSON.parse(localStorage.getItem(RKEY) || '[]');
+      news = JSON.parse(localStorage.getItem(NEWSKEY) || '[]');
+      calPublic = JSON.parse(localStorage.getItem(CALKEY) || '[]');
+      feedback = JSON.parse(localStorage.getItem(FBKEY) || '[]');
+      notices = JSON.parse(localStorage.getItem(NOTKEY) || '[]');
+      deletedAccts = JSON.parse(localStorage.getItem(DELKEY) || '[]');
+      site = Object.assign({ about: '', rules: '' }, JSON.parse(localStorage.getItem(SITEKEY) || '{}'));
+      forum = JSON.parse(localStorage.getItem(FORUMKEY) || '[]');
+      notifs = JSON.parse(localStorage.getItem(NFKEY) || '[]');
+      reports = JSON.parse(localStorage.getItem(RPKEY) || '[]');
+      
+      // Překreslí aktuálně otevřenou sekci
+      if (typeof renderNews === 'function') renderNews();
+      if (typeof renderSite === 'function') renderSite();
+      if (typeof renderForum === 'function') renderForum();
+      if (typeof renderReviews === 'function') renderReviews();
+      if (typeof renderCal === 'function') renderCal('pub');
+      if (typeof updateDots === 'function') updateDots();
+    }
+  }
+
+  // Automatické odeslání každé změny do Supabase
+  const origSetItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = function(k, v) {
+    origSetItem(k, v);
+    if (k.startsWith('airsoftHQ_')) {
+      try {
+        supa.from('app_storage').upsert({ key: k, value: JSON.parse(v) }).then();
+      } catch(e) {}
+    }
+  };
+</script>
 const KEY='airsoftHQ_demo_v1';const AUTHKEY='airsoftHQ_accounts_v1';let db=JSON.parse(localStorage.getItem(KEY)||'{"teams":[]}');let accounts=JSON.parse(localStorage.getItem(AUTHKEY)||'[]');let current=null;let logged=null;let userId=null;let authMode='login';
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('Úložiště prohlížeče je plné — změna se neuložila.');return false}}
 function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2300)}
@@ -529,5 +574,6 @@ function requestsBox(t){let o=mk('div','panel');o.style.cssText='background:#0b1
  t.requests.forEach(r=>{let row=mk('div','row');row.style.cssText='margin-bottom:8px;justify-content:space-between;flex-wrap:wrap';let nm=mk('b',null,r.nick);nm.style.flex='1';let a=mk('button',null,'Přijmout'),d=mk('button','danger','Odmítnout');[a,d].forEach(b=>{b.style.cssText='padding:6px 12px;font-size:12px;flex:none'});a.onclick=()=>acceptJoin(t,r.id);d.onclick=()=>rejectJoin(t,r.id);row.append(nm,a,d);o.appendChild(row)});return o}
 document.addEventListener('click',e=>{if(!e.target.closest('.hsearch'))document.getElementById('hdrResults').style.display='none'});
 showSection('account');
+   syncFromCloud();
 
 </script></body></html>
